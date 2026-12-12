@@ -2,15 +2,14 @@
 
 A custom launcher for CraftMine67 Legacy Console Edition.
 
-A revival of [LegacyLauncher](https://github.com/gradenGnostic/LegacyLauncher), focused on local game installations, usability, and maintainability.
+A revival of [LegacyLauncher](https://github.com/gradenGnostic/LegacyLauncher)
 <img width="1277" height="717" alt="image" src="https://github.com/user-attachments/assets/eaa9bae6-3b3b-4e39-a3c1-156e34abf3cc" />
 
 
 ## Features
 
-- **Minecraft-inspired GUI**: Pixelated interface with standard and classic themes
+- **Multiple-GUI's**: Pixelated interface with standard and classic themes + Optimized Steam Deck UI
 - **Install-Script**: So you can just get straight to playing CraftMine67 built on the Unity Engine ;P
-- **Local Game Installations**: Launch compatible game builds directly
 - **Instances**: Manage multiple installations independently
 - **Profiles**: Configure your username and track playtime
 - **Custom Launch Options**: Configure IP, port, and server mode
