@@ -1,0 +1,72 @@
+{
+  "name": "mojlauncher",
+  "version": "3.5.0",
+  "description": "A custom launcher for Legacy Console Edition",
+  "main": "main.js",
+  "author": "Yomorei",
+  "license": "MIT",
+  "dependencies": {
+    "electron-store": "^6.0.1"
+  },
+  "scripts": {
+    "start": "electron .",
+    "build:css": "tailwindcss -i styles/tailwind.css -o out/ui.css --content index.html,renderer.js,skin_manager.js,renderer/**/*.js --minify",
+    "build:three": "esbuild node_modules/three/build/three.module.js --bundle --format=iife --global-name=THREE --minify --outfile=out/three.js",
+    "build:ui": "npm run build:css && npm run build:three",
+    "prestart": "npm run build:ui",
+    "dist:win": "npm run build:ui && electron-builder --win nsis --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "tailwindcss": "3.4.19",
+    "three": "0.187.0"
+  },
+  "productName": "MojLauncher",
+  "build": {
+    "appId": "io.github.yomorei.mojlauncher",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer.js",
+      "skin_manager.js",
+      "main/**/*",
+      "renderer/**/*",
+      "out/**/*",
+      "index.html",
+      "style.css",
+      "styles/components.css",
+      "styles/classic.css",
+      "*.png",
+      "*.jpg",
+      "*.ttf",
+      "Click_stereo.ogg.mp3",
+      "strings.txt",
+      "LICENSE"
+    ],
+    "extraFiles": [
+      {
+        "from": "install.ps1",
+        "to": "install.ps1"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "512x512.png",
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": false
+    }
+  }
+}
