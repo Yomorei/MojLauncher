@@ -21,7 +21,7 @@ jobs:
           - os: ubuntu-24.04
             platform: linux-x64-beta
             script: dist:linux
-            artifact: dist/MojLauncher-*-x64.AppImage
+            artifact: dist/MojLauncher-*-x86_64.AppImage
 
     steps:
       - uses: actions/checkout@v6
