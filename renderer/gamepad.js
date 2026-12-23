@@ -83,6 +83,14 @@ const GamepadManager = {
         const cancelButton = shouldSwapAB ? 0 : 1;
 
         const guidePressed = isPressed(16) || isPressed(17);
+        const aPressed = isPressed(confirmButton);
+
+        if (isGameRunning || !document.hasFocus()) {
+            this.lastAPressed = aPressed;
+            this.lastGuidePressed = guidePressed;
+            return;
+        }
+
         if (guidePressed && !this.lastGuidePressed) {
             showToast("Closing Launcher...");
             window.launcher.close();
@@ -127,13 +135,12 @@ const GamepadManager = {
             }
         }
 
-        const aPressed = isPressed(confirmButton);
         if (aPressed && !this.lastAPressed) {
             this.clickActive();
         }
         this.lastAPressed = aPressed;
 
-        const rStickY = getAxis(3) || getAxis(2) || getAxis(5);
+        const rStickY = getAxis(3);
         if (Math.abs(rStickY) > 0.1) {
             this.scrollActive(rStickY * 15);
         }
@@ -246,7 +253,8 @@ const GamepadManager = {
     cancelCurrent() {
         const activeModal = this.getActiveModal();
         if (activeModal) {
-            if (activeModal.id === 'options-modal') toggleOptions(false);
+            if (activeModal.id === 'setup-modal') closeSetup();
+            else if (activeModal.id === 'options-modal') toggleOptions(false);
             else if (activeModal.id === 'profile-modal') toggleProfile(false);
             else if (activeModal.id === 'servers-modal') toggleServers(false);
             else if (activeModal.id === 'instances-modal') toggleInstances(false);

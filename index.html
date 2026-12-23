@@ -96,6 +96,26 @@
         </div>
     </div>
 
+    <div class="modal-overlay" id="setup-modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+        <div class="modal-box">
+            <div class="modal-title" id="setup-title">Game Setup</div>
+            <p id="setup-description" class="modal-body-text" aria-live="polite"></p>
+            <p id="setup-path" class="setup-path"></p>
+            <p id="setup-error" class="setup-error" role="alert" hidden></p>
+            <div id="setup-progress" class="setup-progress" hidden>
+                <p id="setup-progress-text" aria-live="polite"></p>
+                <progress id="setup-progress-bar" max="100" value="0"></progress>
+            </div>
+            <button type="button" class="btn-mc nav-item" id="setup-download">INSTALL PORTABLE LCE</button>
+            <button type="button" class="btn-mc nav-item" id="setup-import">IMPORT GAME FILES</button>
+            <button type="button" class="btn-mc nav-item" id="setup-existing">CHOOSE GAME FOLDER</button>
+            <button type="button" class="btn-mc nav-item" id="setup-folder">OPEN GAME FOLDER</button>
+            <button type="button" class="btn-mc nav-item" id="setup-check">CHECK AGAIN</button>
+            <button type="button" class="btn-mc nav-item" id="setup-log" hidden>OPEN GAME LOG</button>
+            <button type="button" class="btn-mc nav-item" id="setup-close">CLOSE</button>
+        </div>
+    </div>
+
     <div class="modal-overlay" id="servers-modal">
         <div class="modal-box">
             <div class="modal-title">CUSTOM SERVERS</div>
@@ -186,8 +206,10 @@
                 </div>
                 <div class="flex gap-2">
                     <div class="btn-mc flex-grow !h-[40px] !text-lg !mb-0 nav-item" data-click="openGameDir" tabindex="0">GAME FOLDER</div>
+                    <div class="btn-mc flex-grow !h-[40px] !text-lg !mb-0 nav-item" data-click="openGameLog" tabindex="0">GAME LOG</div>
                     <div class="btn-mc flex-grow !h-[40px] !text-lg !mb-0 nav-item" data-click="openScreenshotsGallery" tabindex="0">SCREENSHOTS</div>
                 </div>
+                <button type="button" class="btn-mc w-full !h-[40px] !text-lg !mt-2 !mb-0 nav-item" id="options-setup">GAME SETUP</button>
             </div>
 
             <div class="mc-input-group">
@@ -400,9 +422,9 @@
 
     <div id="toast">NOTIFICATION</div>
 
-    <div id="music-toggle" class="music-btn nav-item" data-click="toggleMusic" title="Toggle Music" tabindex="0">
-        <span id="music-icon">♪</span>
-    </div>
+    <button type="button" id="music-toggle" class="music-btn nav-item muted" data-click="toggleMusic" aria-label="Mute launcher music" aria-pressed="true" title="Unmute launcher music" disabled>
+        <span id="music-icon" aria-hidden="true">♪</span>
+    </button>
 
     <script src="out/three.js"></script>
     <script src="skin_manager.js"></script>
@@ -411,6 +433,7 @@
     <script src="renderer/music.js"></script>
     <script src="renderer/instances.js"></script>
     <script src="renderer.js"></script>
+    <script src="renderer/setup.js"></script>
     <script src="renderer/servers.js"></script>
     <script src="renderer/screenshots.js"></script>
     <script src="renderer/snapshots.js"></script>

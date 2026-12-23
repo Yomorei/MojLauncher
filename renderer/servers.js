@@ -17,7 +17,7 @@ async function loadServers() {
     if (!container) return;
     container.innerHTML = '';
     try {
-        const installed = await window.launcher.installationStatus(id);
+        const installed = (await window.launcher.installationStatus(id)).state === 'ready';
 
         if (id !== currentInstanceId) return;
 
@@ -62,7 +62,7 @@ async function addServer() {
     }
     try {
         const id = currentInstanceId;
-        const installed = await window.launcher.installationStatus(id);
+        const installed = (await window.launcher.installationStatus(id)).state === 'ready';
 
         if (id !== currentInstanceId) return;
 

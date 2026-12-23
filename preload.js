@@ -10,10 +10,18 @@ contextBridge.exposeInMainWorld('launcher', {
     defaultInstallationPath: (name) => ipcRenderer.invoke('installation-default-path', name),
     openInstallation: (id) => ipcRenderer.invoke('installation-open', id),
     installationStatus: (id) => ipcRenderer.invoke('installation-status', id),
+    downloadInstallation: (id) => ipcRenderer.invoke('installation-download', id),
+    cancelInstallation: () => ipcRenderer.invoke('installation-cancel'),
+    importResources: (id) => ipcRenderer.invoke('installation-import', id),
+    selectInstallation: (id) => ipcRenderer.invoke('installation-select', id),
+    onInstallationProgress: callback => {
+        ipcRenderer.on('installation-progress', (_event, percent, message) => callback(percent, message));
+    },
     installationMusic: (id) => ipcRenderer.invoke('installation-music', id),
     compatibilityLayers: () => ipcRenderer.invoke('compatibility-layers'),
     splashText: () => ipcRenderer.invoke('splash-text'),
     gameIsRunning: () => ipcRenderer.invoke('game-is-running'),
+    openGameLog: () => ipcRenderer.invoke('game-open-log'),
     launchGame: () => ipcRenderer.invoke('game-launch'),
     readSkin: (id) => ipcRenderer.invoke('skin-read', id),
     importSkin: (bytes) => ipcRenderer.invoke('skin-import', bytes),
@@ -39,7 +47,7 @@ contextBridge.exposeInMainWorld('launcher', {
         ipcRenderer.on('window-is-maximized', (_event, isMaximized) => callback(Boolean(isMaximized)));
     },
     onGameState: callback => {
-        ipcRenderer.on('game-state', (_event, running) => callback(Boolean(running)));
+        ipcRenderer.on('game-state', (_event, running, failure) => callback(Boolean(running), failure));
     },
     onScreenshotRequested: callback => {
         ipcRenderer.on('trigger-screenshot', (_event) => callback());

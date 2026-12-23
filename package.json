@@ -1,6 +1,6 @@
 {
   "name": "mojlauncher",
-  "version": "3.6.0",
+  "version": "3.6.1",
   "description": "A custom launcher for Legacy Console Edition",
   "main": "main.js",
   "author": "Yomorei",
@@ -10,11 +10,13 @@
   },
   "scripts": {
     "start": "electron .",
+    "test": "node --test",
     "build:css": "tailwindcss -i styles/tailwind.css -o out/ui.css --content index.html,renderer.js,skin_manager.js,renderer/**/*.js --minify",
     "build:three": "esbuild node_modules/three/build/three.module.js --bundle --format=iife --global-name=THREE --minify --outfile=out/three.js",
     "build:ui": "npm run build:css && npm run build:three",
     "prestart": "npm run build:ui",
-    "dist:win": "npm run build:ui && electron-builder --win nsis --x64 --publish never"
+    "dist:win": "npm run build:ui && electron-builder --win nsis --x64 --publish never",
+    "dist:linux": "npm run build:ui && electron-builder --linux AppImage --x64 --publish never"
   },
   "devDependencies": {
     "electron": "45.7.0",
@@ -49,16 +51,16 @@
       "strings.txt",
       "LICENSE"
     ],
-    "extraFiles": [
-      {
-        "from": "install.ps1",
-        "to": "install.ps1"
-      }
-    ],
     "win": {
       "target": "nsis",
       "icon": "512x512.png",
       "artifactName": "${productName}-Setup-${version}.${ext}"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game",
+      "icon": "512x512.png",
+      "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": true,

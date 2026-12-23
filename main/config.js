@@ -1,6 +1,7 @@
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { gameDirectory } = require('./installation');
+const { defaultExecutable } = require('./platform');
 
 const text = (value, max) => typeof value === 'string' && value.length <= max && !/[\x00-\x1f\x7f]/.test(value);
 const bool = value => typeof value === 'boolean';
@@ -171,7 +172,7 @@ function createConfig(store, defaultPath) {
                 id: 'instance-' + randomUUID(),
                 name: 'Default Instance',
                 installPath: store.get('legacy_install_path', defaultPath),
-                execPath: store.get('legacy_exec_path', 'Minecraft.Client.exe'),
+                execPath: store.get('legacy_exec_path', defaultExecutable()),
                 ip: store.get('legacy_ip', ''),
                 port: store.get('legacy_port', ''),
                 isServer: store.get('legacy_is_server', false),

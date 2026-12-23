@@ -1,10 +1,12 @@
 const { app, BrowserWindow, shell, ipcMain, dialog, globalShortcut, desktopCapturer, nativeImage } = require('electron');
 const path = require('path');
+const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 const Store = require('electron-store');
 const { createGallery } = require('./main/screenshots');
 const game = require('./main/game');
 const installation = require('./main/installation');
+const { installClient } = require('./main/releases');
 const platform = require('./main/platform');
 const servers = require('./main/servers');
 const skins = require('./main/skins');
@@ -15,9 +17,11 @@ const { createConfig } = require('./main/config');
 const store = new Store({ clearInvalidConfig: false, accessPropertiesByDotNotation: false });
 const config = createConfig(store, platform.defaultInstallation(app.getPath('documents')));
 const gallery = createGallery(app.getPath('userData'));
+const gameLog = path.join(app.getPath('userData'), 'game.log');
 let mainWindow = null;
 let isGameRunning = false;
 let snapshotBusy = false;
+let installController = null;
 const snapshots = createSnapshots(app.getPath('userData'));
 
 function createWindow() {
@@ -41,7 +45,7 @@ function createWindow() {
     });
 
     mainWindow.on('close', event => {
-        if (snapshotBusy) event.preventDefault();
+        if (snapshotBusy || installController) event.preventDefault();
     });
 
     mainWindow.on('maximize', () => mainWindow.webContents.send('window-is-maximized', true));
@@ -109,8 +113,8 @@ ipcMain.handle('instances-load', event => {
 ipcMain.handle('instances-save', (event, items, activeId, settings, validateInstallation) => {
     assertLauncherSender(event);
 
-    if (snapshotBusy || game.isBusy()) {
-        throw new Error('Close Minecraft and finish snapshot operations first.');
+    if (snapshotBusy || installController || game.isBusy()) {
+        throw new Error('Close the game and finish any installation or snapshot operation first.');
     }
 
     return config.saveInstances(items, activeId, settings, validateInstallation);
@@ -195,7 +199,7 @@ function getInstance(id) {
 
 ipcMain.handle('platform-info', event => {
     assertLauncherSender(event);
-    return { platform: process.platform, steamDeck: platform.isSteamDeck() };
+    return { platform: process.platform, arch: process.arch, steamDeck: platform.isSteamDeck(), defaultExecutable: platform.defaultExecutable() };
 });
 
 ipcMain.handle('installation-default-path', (event, name) => {
@@ -216,7 +220,96 @@ ipcMain.handle('splash-text', event => {
 
 ipcMain.handle('installation-status', (event, id) => {
     assertLauncherSender(event);
-    return installation.installed(getInstance(id));
+    return installation.status(getInstance(id));
+});
+
+ipcMain.handle('installation-download', async (event, id) => {
+    assertLauncherSender(event);
+    if (installController || snapshotBusy || game.isBusy()) {
+        throw new Error('Finish the current operation first.');
+    }
+
+    const instance = getInstance(id);
+    const native = {
+        ...instance,
+        execPath: platform.defaultExecutable(),
+        compatLayer: 'direct',
+        customCompatPath: ''
+    };
+    installController = new AbortController();
+
+    try {
+        const tag = await installClient(native.installPath, (percent, message) => {
+            if (!event.sender.isDestroyed()) event.sender.send('installation-progress', percent, message);
+        }, installController.signal);
+
+        const state = config.loadInstances();
+        config.saveInstances(state.instances.map(item => item.id === id ? native : item), state.activeId);
+        return tag;
+    } finally {
+        installController = null;
+    }
+});
+
+ipcMain.handle('installation-cancel', event => {
+    assertLauncherSender(event);
+    installController?.abort();
+});
+
+ipcMain.handle('installation-select', async (event, id) => {
+    assertLauncherSender(event);
+    if (installController || snapshotBusy || game.isBusy()) {
+        throw new Error('Finish the current operation first.');
+    }
+
+    const instance = getInstance(id);
+    const result = await dialog.showOpenDialog(mainWindow, {
+        title: 'Select your existing game folder',
+        properties: ['openDirectory']
+    });
+
+    if (result.canceled) return false;
+
+    if (installController || snapshotBusy || game.isBusy()) throw new Error('Finish the current operation first.');
+
+    const updated = {
+        ...instance,
+        installPath: result.filePaths[0],
+        execPath: platform.defaultExecutable(),
+        compatLayer: 'direct',
+        customCompatPath: ''
+    };
+    installation.directory(updated);
+    const check = installation.status(updated);
+    if (check.state === 'invalid') throw new Error(check.detail);
+
+    const state = config.loadInstances();
+    config.saveInstances(state.instances.map(item => item.id === id ? updated : item), state.activeId);
+    return true;
+});
+
+ipcMain.handle('installation-import', async (event, id) => {
+    assertLauncherSender(event);
+    if (installController || snapshotBusy || game.isBusy()) throw new Error('Finish the current operation first.');
+
+    const instance = getInstance(id);
+    installController = new AbortController();
+
+    try {
+        const result = await dialog.showOpenDialog(mainWindow, {
+            title: 'Select a compatible game resource folder',
+            properties: ['openDirectory']
+        });
+
+        if (result.canceled) return false;
+
+        installController.signal.throwIfAborted();
+        if (!event.sender.isDestroyed()) event.sender.send('installation-progress', null, 'Importing game files…');
+        await installation.importResources(instance, result.filePaths[0], installController.signal);
+        return true;
+    } finally {
+        installController = null;
+    }
 });
 
 ipcMain.handle('installation-open', async (event, id) => {
@@ -240,8 +333,8 @@ ipcMain.handle('servers-list', (event, id) => {
 ipcMain.handle('server-add', (event, id, entry) => {
     assertLauncherSender(event);
 
-    if (snapshotBusy || game.isBusy()) {
-        throw new Error('Close Minecraft and finish snapshot operations first.');
+    if (snapshotBusy || installController || game.isBusy()) {
+        throw new Error('Close the game and finish any installation or snapshot operation first.');
     }
 
     servers.add(getInstance(id), entry);
@@ -250,8 +343,8 @@ ipcMain.handle('server-add', (event, id, entry) => {
 ipcMain.handle('server-remove', (event, id, index, expected) => {
     assertLauncherSender(event);
 
-    if (snapshotBusy || game.isBusy()) {
-        throw new Error('Close Minecraft and finish snapshot operations first.');
+    if (snapshotBusy || installController || game.isBusy()) {
+        throw new Error('Close the game and finish any installation or snapshot operation first.');
     }
 
     servers.remove(getInstance(id), index, expected);
@@ -289,7 +382,7 @@ ipcMain.handle('skin-read', (event, id) => {
 ipcMain.handle('skin-save', (event, id, bytes) => {
     assertLauncherSender(event);
 
-    if (snapshotBusy || game.isBusy()) throw new Error('Close Minecraft and finish snapshot operations first.');
+    if (snapshotBusy || installController || game.isBusy()) throw new Error('Close the game and finish any installation or snapshot operation first.');
     if (id !== store.get('legacy_current_instance_id')) throw new Error('Active instance changed.');
     if (skins.pngHeight(bytes) !== 32) throw new Error('Saved skin must be 64x32 pixels.');
 
@@ -299,7 +392,7 @@ ipcMain.handle('skin-save', (event, id, bytes) => {
 async function snapshotOperation(event, id, operation) {
     assertLauncherSender(event);
 
-    if (snapshotBusy || game.isBusy()) {
+    if (snapshotBusy || installController || game.isBusy()) {
         throw new Error('Close Minecraft and finish any snapshot operation first.');
     }
 
@@ -370,10 +463,10 @@ ipcMain.handle('snapshot-delete', (event, id, snapshotId) => snapshotOperation(e
 }));
 
 app.on('before-quit', event => {
-    if (snapshotBusy) event.preventDefault();
+    if (snapshotBusy || installController) event.preventDefault();
 });
 
-function onGameState(running, elapsed) {
+function onGameState(running, elapsed, failure) {
     isGameRunning = running;
 
     if (running) {
@@ -394,16 +487,26 @@ function onGameState(running, elapsed) {
     }
 
     if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('game-state', running);
+        mainWindow.webContents.send('game-state', running, failure);
     }
 }
 
 ipcMain.handle('game-launch', event => {
     assertLauncherSender(event);
-    if (snapshotBusy) throw new Error('Snapshot operation in progress.');
+    if (snapshotBusy || installController) throw new Error('Finish the current operation first.');
 
     const { instances, activeId } = config.loadInstances();
-    return game.launch(instances.find(item => item.id === activeId), config.read('legacy_username') ?? '', onGameState);
+    const instance = instances.find(item => item.id === activeId);
+    const status = installation.status(instance);
+    if (status.state !== 'ready') throw new Error(status.detail);
+    return game.launch(instance, config.read('legacy_username') ?? '', gameLog, onGameState);
+});
+
+ipcMain.handle('game-open-log', async event => {
+    assertLauncherSender(event);
+    if (!fs.existsSync(gameLog)) throw new Error('No game launch log has been created yet.');
+    const error = await shell.openPath(gameLog);
+    if (error) throw new Error(error);
 });
 
 ipcMain.handle('game-is-running', event => {

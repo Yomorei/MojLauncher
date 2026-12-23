@@ -1,5 +1,3 @@
-const DEFAULT_EXEC = "Minecraft.Client.exe";
-
 let instances = [];
 let currentInstanceId = null;
 let currentInstance = null;
@@ -138,7 +136,7 @@ async function saveNewInstance() {
     const newInst = {
         id: 'instance-' + crypto.randomUUID(),
         name,
-        execPath: DEFAULT_EXEC,
+        execPath: platformInfo.defaultExecutable,
         ip: "",
         port: "",
         isServer: false,

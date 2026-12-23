@@ -5,9 +5,17 @@ const MusicManager = {
     enabled: false,
 
     async init() {
-        this.enabled = await Store.get('legacy_music_enabled', true);
-        this.audio.volume = await Store.get('legacy_music_volume', 0.5);
+        this.audio.volume = 0.5;
+        try {
+            this.enabled = await Store.get('legacy_music_enabled', true);
+            this.audio.volume = await Store.get('legacy_music_volume', 0.5);
+        } catch (error) {
+            showToast('Unable to load music preferences: ' + error.message);
+        }
+        this.audio.muted = !this.enabled;
         this.updateIcon();
+        const button = document.getElementById('music-toggle');
+        if (button) button.disabled = false;
         this.audio.onended = () => this.playNext();
         if (this.enabled) {
             this.start();
@@ -65,6 +73,7 @@ const MusicManager = {
     },
 
     async start() {
+        if (!this.enabled || isGameRunning) return;
         if (this.playlist.length === 0) {
             const success = await this.scan();
             if (!success) return;
@@ -100,23 +109,25 @@ const MusicManager = {
 
     async toggle() {
         this.enabled = !this.enabled;
-        await Store.set('legacy_music_enabled', this.enabled);
+        this.audio.muted = !this.enabled;
         this.updateIcon();
         if (this.enabled) {
             this.start();
         } else {
             this.stop();
         }
+        try {
+            await Store.set('legacy_music_enabled', this.enabled);
+        } catch (error) {
+            showToast('Unable to save music preference: ' + error.message);
+        }
     },
 
     updateIcon() {
         const btn = document.getElementById('music-toggle');
         if (!btn) return;
-        btn.title = this.playlist.length ? 'Toggle music' : 'No game music found';
-        if (this.enabled) {
-            btn.classList.remove('muted');
-        } else {
-            btn.classList.add('muted');
-        }
+        btn.title = this.enabled ? 'Mute launcher music' : 'Unmute launcher music';
+        btn.setAttribute('aria-pressed', String(!this.enabled));
+        btn.classList.toggle('muted', !this.enabled);
     }
 };

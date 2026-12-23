@@ -83,7 +83,10 @@ window.onload = async () => {
         const installInput = document.getElementById('install-path-input');
         const controllerLayoutSelect = document.getElementById('controller-layout-select');
 
-        if (execInput) execInput.value = currentInstance.execPath;
+        if (execInput) {
+            execInput.placeholder = platformInfo.defaultExecutable;
+            execInput.value = currentInstance.execPath;
+        }
         if (usernameInput) usernameInput.value = await Store.get('legacy_username', "");
         if (ipInput) ipInput.value = currentInstance.ip;
         if (portInput) portInput.value = currentInstance.port;
@@ -105,13 +108,15 @@ window.onload = async () => {
             if (btn) btn.classList.toggle('maximized', isMaximized);
         });
 
-        window.launcher.onGameState(running => setGameRunning(running));
+        window.launcher.onGameState((running, failure) => setGameRunning(running, failure));
+        window.launcher.onInstallationProgress((percent, message) => updateSetupProgress(percent, message));
         isGameRunning = await window.launcher.gameIsRunning();
 
         await loadTheme();
         await loadSteamDeckMode();
         await loadControllerLayoutMode();
-        refreshLocalInstallation();
+        await refreshLocalInstallation();
+        if (clientStatus.state !== 'ready') openSetup();
         loadSplashText();
         MusicManager.init();
         GamepadManager.init();
@@ -119,7 +124,7 @@ window.onload = async () => {
 
         if (platformInfo.steamDeck) {
             window.launcher.setFullscreen(true);
-            setTimeout(() => focusPrimaryPlayButton(), 150);
+            if (clientStatus.state === 'ready') setTimeout(() => focusPrimaryPlayButton(), 150);
         }
 
         window.launcher.onScreenshotRequested(() => {
@@ -140,11 +145,12 @@ window.onload = async () => {
         console.error("Startup error:", e);
         const loader = document.getElementById('loader');
         if (loader) loader.style.display = 'none';
-        showToast("Error during startup: " + e.message);
+        if (currentInstance) openSetup("Unable to start the launcher: " + setupError(e));
+        else alert("Unable to start MojLauncher: " + setupError(e));
     }
 };
 
-let localClient = false;
+let clientStatus = { state: 'checking', detail: 'Checking installation…' };
 let installationRevision = 0;
 
 async function updatePlayButtonText() {
@@ -153,23 +159,28 @@ async function updatePlayButtonText() {
     if (!btn || isProcessing) return;
 
     const running = isGameRunning;
-    const disabled = !running && !localClient;
-    const label = running ? "GAME RUNNING" : disabled ? "NOT INSTALLED" : "PLAY";
+    const disabled = !running && clientStatus.state === 'checking';
+    const label = running ? 'VIEW GAME LOG' : disabled ? 'CHECKING' :
+        clientStatus.state === 'ready' ? 'PLAY' :
+        clientStatus.state === 'missing-client' ? 'INSTALL' : 'SETUP';
 
     [btn, classicBtn].forEach(b => {
         if (!b) return;
         b.textContent = label;
-        b.classList.toggle('running', running);
+        b.title = running ? 'Game process active. Open the game log.' : '';
         if (disabled) b.classList.add('disabled'); else b.classList.remove('disabled');
     });
 }
 
-function setGameRunning(running) {
+function setGameRunning(running, failure) {
     isGameRunning = running;
     updatePlayButtonText();
 
-    if (running) MusicManager.stop();
-    else if (MusicManager.enabled) MusicManager.start();
+    if (running) {
+        MusicManager.stop();
+        showToast(currentInstance.isServer ? 'Server process started (headless mode).' : 'Game process started. Open Game Log if no window appears.');
+    } else if (MusicManager.enabled) MusicManager.start();
+    if (!running && failure) openSetup(failure, true);
 }
 
 function minimizeWindow() {
@@ -188,32 +199,31 @@ async function refreshLocalInstallation() {
     const id = currentInstanceId;
     const revision = ++installationRevision;
 
-    localClient = false;
+    clientStatus = { state: 'checking', detail: 'Checking installation…' };
     updatePlayButtonText();
 
-    let installed = false;
+    let status;
 
     try {
-        installed = await window.launcher.installationStatus(id);
+        status = await window.launcher.installationStatus(id);
     } catch (error) {
-        console.error('Installation check failed:', error);
+        status = { state: 'invalid', detail: setupError(error) };
     }
 
     if (revision !== installationRevision || id !== currentInstanceId) return;
 
-    localClient = installed;
+    clientStatus = status;
     const select = document.getElementById('version-select');
     const display = document.getElementById('current-version-display');
-    const label = installed ? 'Local installation' : 'Not installed';
+    const label = status.state === 'ready' ? 'Local build' :
+        status.state === 'missing-client' ? 'Not installed' : 'Setup required';
     const option = document.createElement('option');
 
     option.textContent = label;
     select.replaceChildren(option);
     display.textContent = label;
 
-    document.getElementById('updates-list').textContent = installed
-        ? currentInstance.installPath
-        : 'Invalid installation. Open Options and select the folder containing ' + currentInstance.execPath + '.';
+    document.getElementById('updates-list').textContent = status.detail;
 
     document.getElementById('loader').style.display = 'none';
     syncClassicVersionSelect();
@@ -228,11 +238,20 @@ function updateSelectedRelease() {
     updatePlayButtonText();
 }
 
-async function launchGame() {
-    if (isProcessing || isGameRunning) return;
+async function openGameLog() {
+    try {
+        await window.launcher.openGameLog();
+    } catch (error) {
+        showToast(setupError(error));
+    }
+}
 
-    if (!localClient) {
-        showToast("Game executable not found.");
+async function launchGame() {
+    if (isProcessing) return;
+    if (isGameRunning) return openGameLog();
+
+    if (clientStatus.state !== 'ready') {
+        if (clientStatus.state !== 'checking') openSetup();
         return;
     }
 
@@ -243,7 +262,8 @@ async function launchGame() {
         await window.launcher.launchGame();
     } catch (error) {
         console.error(error);
-        showToast("Failed to launch: " + error.message);
+        await refreshLocalInstallation();
+        openSetup("Unable to start the game: " + setupError(error), clientStatus.state === 'ready');
     } finally {
         setProcessingState(false);
         updatePlayButtonText();

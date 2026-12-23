@@ -19,6 +19,7 @@ document.querySelectorAll('[data-click="toggleAddInstance-false"]').forEach(elem
 document.querySelectorAll('[data-click="createSnapshotManual"]').forEach(element => element.addEventListener('click', () => createSnapshotManual()));
 document.querySelectorAll('[data-click="toggleSnapshots-false"]').forEach(element => element.addEventListener('click', () => toggleSnapshots(false)));
 document.querySelectorAll('[data-click="browseInstallDir"]').forEach(element => element.addEventListener('click', () => browseInstallDir()));
+document.querySelectorAll('[data-click="openGameLog"]').forEach(element => element.addEventListener('click', () => openGameLog()));
 document.querySelectorAll('[data-click="openGameDir"]').forEach(element => element.addEventListener('click', () => openGameDir()));
 document.querySelectorAll('[data-click="openScreenshotsGallery"]').forEach(element => element.addEventListener('click', () => openScreenshotsGallery()));
 document.querySelectorAll('[data-change="updateCompatDisplay"]').forEach(element => element.addEventListener('change', () => updateCompatDisplay()));

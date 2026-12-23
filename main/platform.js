@@ -14,6 +14,10 @@ function isSteamDeck() {
     }
 }
 
+function defaultExecutable(platform = process.platform) {
+    return platform === 'win32' ? 'Minecraft.Client.exe' : 'Minecraft.Client';
+}
+
 function defaultInstallation(documents, name = null) {
     if (name === null) return path.join(documents, 'LegacyClient');
     if (typeof name !== 'string' || !name.trim() || name.length > 100) {
@@ -70,4 +74,4 @@ function splash(file) {
     return lines.length ? lines[Math.floor(Math.random() * lines.length)] : 'Welcome!';
 }
 
-module.exports = { isSteamDeck, defaultInstallation, compatibilityLayers, splash };
+module.exports = { isSteamDeck, defaultExecutable, defaultInstallation, compatibilityLayers, splash };

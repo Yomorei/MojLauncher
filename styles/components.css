@@ -473,3 +473,42 @@ select.mc-input option {
     color: #888;
     font-size: 24px;
 }
+
+#setup-modal .modal-body-text {
+    margin-bottom: 12px;
+    font-size: 20px;
+    line-height: 1.4;
+}
+
+#setup-modal .btn-mc {
+    width: 100%;
+    max-width: 420px;
+    min-height: 46px;
+    height: auto;
+    padding: 10px;
+    font-size: 18px;
+    margin-bottom: 10px;
+}
+
+#setup-modal [hidden] {
+    display: none !important;
+}
+
+.setup-path, .setup-error, .setup-progress {
+    width: 100%;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    color: #333;
+    font-size: 16px;
+    margin-bottom: 16px;
+}
+
+.setup-error {
+    color: #8b1717;
+}
+
+.setup-progress progress {
+    width: 100%;
+    height: 18px;
+    accent-color: #36752e;
+}

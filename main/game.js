@@ -23,10 +23,23 @@ function resolveExecutable(instance) {
         throw new Error('Select a Windows executable.');
     }
 
+    if (process.platform !== 'win32' && (!instance.compatLayer || instance.compatLayer === 'direct')) {
+        if (path.extname(executable).toLowerCase() === '.exe') {
+            throw new Error('Select a native executable or a Windows compatibility layer.');
+        }
+
+        try {
+            fs.accessSync(executable, fs.constants.X_OK);
+        } catch (error) {
+            if (error.code === 'EACCES') throw new Error('The game executable does not have execute permission.');
+            throw error;
+        }
+    }
+
     return executable;
 }
 
-function launch(instance, username, onState) {
+function launch(instance, username, logPath, onState) {
     if (activeProcess) throw new Error('Game is already running or starting.');
 
     const executable = resolveExecutable(instance);
@@ -73,15 +86,34 @@ function launch(instance, username, onState) {
     }
 
     return new Promise((resolve, reject) => {
-        const child = spawn(command, args, {
-            cwd,
-            env,
-            shell: false,
-            stdio: 'ignore'
-        });
+        fs.mkdirSync(path.dirname(logPath), { recursive: true });
+        const log = fs.openSync(logPath, 'w');
+        let child;
+
+        try {
+            fs.writeSync(log, new Date().toISOString() + '\nExecutable: ' + executable +
+                '\nWorking directory: ' + cwd + '\nMode: ' + (instance.isServer ? 'server' : 'client') + '\n\n');
+            child = spawn(command, args, {
+                cwd,
+                env,
+                shell: false,
+                windowsHide: false,
+                stdio: ['ignore', log, log]
+            });
+        } finally {
+            fs.closeSync(log);
+        }
 
         activeProcess = child;
         let startedAt = null;
+
+        function logEvent(message) {
+            try {
+                fs.appendFileSync(logPath, '\n' + message + '\n');
+            } catch (error) {
+                console.error('Unable to write game log:', error);
+            }
+        }
 
         child.once('spawn', () => {
             startedAt = Date.now();
@@ -90,6 +122,7 @@ function launch(instance, username, onState) {
         });
 
         child.once('error', error => {
+            logEvent('Process error: ' + error.message);
             if (startedAt === null) {
                 activeProcess = null;
                 reject(error);
@@ -104,7 +137,11 @@ function launch(instance, username, onState) {
             activeProcess = null;
 
             if (startedAt !== null) {
-                onState(false, Math.max(0, Math.floor((Date.now() - startedAt) / 1000)));
+                logEvent('Process exited: ' + (signal || code));
+                const failure = code !== 0
+                    ? 'Game exited unexpectedly (' + (signal || code) + '). View the game log for details.'
+                    : null;
+                onState(false, Math.max(0, Math.floor((Date.now() - startedAt) / 1000)), failure);
 
                 if (code !== 0) console.error('Game exited:', code, signal);
             }
